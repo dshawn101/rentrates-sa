@@ -58,6 +58,12 @@ it('looks up OpenRouter prices without sending manuscript text or generating',as
  const input=validateAIRequest({provider:'openrouter',action:'pricing',apiKey:'provider-secret',model:'author/model'});
  const result=await runAI(input,send);expect(result.pricing).toMatchObject({inputUSD:0.000001,outputUSD:0.000002,requestUSD:0});expect(send.mock.calls[0][0]).toBe('https://openrouter.ai/api/v1/models');expect(send.mock.calls[0][1].body).toBeUndefined();
 });
+it('drops unexpected request fields and rejects oversized provider payloads',async()=>{
+ const clean=validateAIRequest({provider:'openai',action:'generate',apiKey:'provider-secret',model:'gpt-4.1-mini',prompt:'Write',extra:'nope'});
+ expect(clean).not.toHaveProperty('extra');
+ const send=vi.fn().mockResolvedValue(new Response('x'.repeat(8_000_001)));
+ await expect(runAI({provider:'openai',action:'generate',apiKey:'provider-secret',model:'gpt-4.1-mini',prompt:'Write'},send)).rejects.toThrow('provider request failed');
+});
 it('does not interpret missing or negative rates as a free model',async()=>{
  const send=vi.fn().mockResolvedValue(new Response(JSON.stringify({data:[{id:'author/model',pricing:{prompt:'-1'}}]})));
  expect((await runAI({provider:'openrouter',action:'pricing',apiKey:'provider-secret',model:'author/model'},send)).pricing).toBeNull();

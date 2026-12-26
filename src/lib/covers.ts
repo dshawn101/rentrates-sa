@@ -26,6 +26,16 @@ export async function prepareCover(file: File): Promise<{ blob: Blob; width: num
   } catch (error) { throw error instanceof Error && /too large|prepare|process/.test(error.message) ? error : new Error('This file could not be decoded as an image. Choose a valid PNG, JPG or WebP.'); }
   finally { URL.revokeObjectURL(source); }
 }
+export function safeCoverSrc(value: unknown) {
+  if (typeof value !== 'string' || !value) return '';
+  if (value.startsWith('blob:')) return value;
+  if (/^data:image\/(?:jpeg|png|webp);base64,/i.test(value)) return value;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+  } catch { /* Ignore malformed legacy cover URLs. */ }
+  return '';
+}
 export async function getCoverUrl(path: string) {
   const { data, error } = await supabase.storage.from(COVER_BUCKET).createSignedUrl(path, 3600);
   if (error) throw error;

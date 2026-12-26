@@ -21,7 +21,7 @@ export const compVerificationSchema = z.object({
   matchedTitle: boundedText(200).optional(),
   matchedAuthor: boundedText(200).optional(),
   firstPublishYear: z.number().int().min(0).max(3000).optional(),
-  openLibraryUrl: z.string().url().refine(url => url.startsWith('https://openlibrary.org/')).optional(),
+  openLibraryUrl: z.string().url().refine(isOpenLibraryUrl).optional(),
   coverId: z.number().int().positive().optional(),
 }).superRefine((value, ctx) => {
   if (value.status === 'verified' && (!value.matchedTitle || !value.openLibraryUrl)) {
@@ -58,6 +58,19 @@ interface OpenLibraryDoc {
 }
 
 const clip = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+
+export function isOpenLibraryUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname === 'openlibrary.org' && !url.username && !url.password && !url.port && url.pathname.startsWith('/');
+  } catch {
+    return false;
+  }
+}
+
+export function isOpenLibraryKey(value: string) {
+  return /^\/(?:works|books|authors)\/[A-Za-z0-9]+$/.test(value);
+}
 
 export function normalizeCatalogText(value: string) {
   return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -148,7 +161,7 @@ export function pickBestOpenLibraryMatch(docs: unknown, query: CompLookupQuery) 
     const doc = raw as OpenLibraryDoc;
     const key = typeof doc.key === 'string' ? doc.key.trim() : '';
     const title = typeof doc.title === 'string' ? doc.title.trim() : '';
-    if (!key.startsWith('/') || !title || seen.has(key)) continue;
+    if (!isOpenLibraryKey(key) || !title || seen.has(key)) continue;
     seen.add(key);
     const titleScore = titlesMatch(title, query.title);
     if (!titleScore) continue;
@@ -196,7 +209,7 @@ async function fetchWithTimeout(url: string, timeoutMs: number, fetchImpl: typeo
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetchImpl(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    return await fetchImpl(url, { signal: controller.signal, headers: { Accept: 'application/json' }, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' });
   } finally {
     clearTimeout(timer);
   }
@@ -210,7 +223,9 @@ export async function lookupOpenLibraryComp(item: { title: string; author?: stri
   const fetchImpl = options.fetchImpl ?? fetch;
   const response = await fetchWithTimeout(buildOpenLibrarySearchUrl(query), timeoutMs, fetchImpl);
   if (!response.ok) throw new Error('Open Library lookup failed.');
-  const payload = await response.json() as { docs?: unknown };
+  const text = await response.text();
+  if (text.length > 200_000) throw new Error('Open Library lookup failed.');
+  const payload = JSON.parse(text) as { docs?: unknown };
   const match = pickBestOpenLibraryMatch(payload.docs, query);
   return match ? verified(query, suggestedTitle, match) : unconfirmed(query, suggestedTitle);
 }

@@ -1,5 +1,5 @@
 import type { BookFolder } from './BookFolders';
-import { getCoverUrl } from '../../lib/covers';
+import { getCoverUrl, safeCoverSrc } from '../../lib/covers';
 import { GlassCard } from '../ui/GlassCard';
 import { Badge } from '../ui/Badge';
 import { Link } from 'react-router-dom';
@@ -27,7 +27,7 @@ export interface BookCardProps {
 export function BookCard({ id, title, status, updatedAt, wordCount = 0, coverUrl, coverPath, onDelete, onDuplicate,draggable,onDragStart,folders,folderId,onMove,moving }: BookCardProps) {
   const [signedCover, setSignedCover] = useState('');
   useEffect(() => { let active = true; if (coverPath) getCoverUrl(coverPath).then(url => { if (active) setSignedCover(url); }).catch(() => {}); return () => { active = false; }; }, [coverPath]);
-  const image = coverPath ? signedCover : coverUrl;
+  const image = coverPath ? signedCover : safeCoverSrc(coverUrl);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const statusColors = {

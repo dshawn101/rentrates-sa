@@ -9,14 +9,22 @@
       "headers": {
         "Content-Security-Policy": "default-src 'none'; script-src 'self'; connect-src 'self' https://openrouter.ai; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         "Referrer-Policy": "no-referrer",
-        "X-Content-Type-Options": "nosniff"
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+        "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload"
       },
       "continue": true
     },
     {
       "src": "/(?!series-bible(?:/|$)).*",
       "headers": {
-        "Content-Security-Policy": "font-src 'self'"
+        "Content-Security-Policy": "default-src 'none'; script-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://openlibrary.org https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; worker-src 'self' blob:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+        "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload"
       },
       "continue": true
     },

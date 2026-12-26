@@ -1,5 +1,5 @@
 import {expect,it,vi} from 'vitest';
-import {paymentConfig,validatePaymentWebhook,PAYPAL_REQUIRED_EVENTS,validateLitePlan,approvalURL,paidMonthEnd,paymentEvent,PayPalService,type PayPalConfig} from '../server/paypal-core';
+import {paymentConfig,validatePaymentWebhook,PAYPAL_REQUIRED_EVENTS,validateLitePlan,approvalURL,paidMonthEnd,paymentEvent,assertPayPalCertUrl,assertFreshTransmission,PayPalService,type PayPalConfig} from '../server/paypal-core';
 const c:PayPalConfig={environment:'sandbox',clientId:'client',secret:'secret',planId:'P-TEST',webhookId:'WH-TEST',origin:'https://www.publestudio.com',supabaseUrl:'https://test.supabase.co',adminKey:'sb_secret_private',anonKey:'public'};
 const plan=()=>({status:'ACTIVE',billing_cycles:[{tenure_type:'REGULAR',frequency:{interval_unit:'MONTH',interval_count:1},total_cycles:0,pricing_scheme:{fixed_price:{currency_code:'USD',value:'9.00'}}}]});
 const json=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status});
@@ -8,7 +8,7 @@ it('keeps checkout disabled until deliberately configured; rejects unsafe origin
  expect(paymentConfig(env)?.environment).toBe('sandbox');expect(paymentConfig({...env,PAYPAL_LITE_PLAN_ID:'',PAYPAL_PLAN_ID:'P-EXISTING'})?.planId).toBe('P-EXISTING');expect(paymentConfig({...env,PAYPAL_PLAN_ID:'P-ALIAS'})?.planId).toBe('p');expect(paymentConfig({...env,APP_ORIGIN:'https://evil.invalid/path'})).toBeNull();expect(paymentConfig({...env,PAYPAL_ENVIRONMENT:'production'})).toBeNull();
 });
 it('accepts only the advertised monthly USD 9 plan without trial, extra tax or setup fees',()=>{
- expect(()=>validateLitePlan(plan())).not.toThrow();for(const edit of [(p:any)=>p.billing_cycles[0].pricing_scheme.fixed_price.value='19',(p:any)=>p.billing_cycles[0].frequency.interval_unit='YEAR',(p:any)=>p.billing_cycles.push({...p.billing_cycles[0],tenure_type:'TRIAL'}),(p:any)=>p.payment_preferences={setup_fee:{value:'1'}},(p:any)=>p.taxes={percentage:'15'},(p:any)=>p.quantity_supported=true]){const p=plan();edit(p);expect(()=>validateLitePlan(p)).toThrow();}
+ expect(()=>validateLitePlan(plan())).not.toThrow();for(const edit of [(p:ReturnType<typeof plan>)=>{p.billing_cycles[0].pricing_scheme.fixed_price.value='19';},(p:ReturnType<typeof plan>)=>{p.billing_cycles[0].frequency.interval_unit='YEAR';},(p:ReturnType<typeof plan>)=>{p.billing_cycles.push({...p.billing_cycles[0],tenure_type:'TRIAL'});},(p:ReturnType<typeof plan>&{payment_preferences?:{setup_fee:{value:string}}})=>{p.payment_preferences={setup_fee:{value:'1'}};},(p:ReturnType<typeof plan>&{taxes?:{percentage:string}})=>{p.taxes={percentage:'15'};},(p:ReturnType<typeof plan>&{quantity_supported?:boolean})=>{p.quantity_supported=true;}]){const p=plan();edit(p);expect(()=>validateLitePlan(p)).toThrow();}
 });
 it('rejects foreign approval links and clamps monthly paid periods correctly',()=>{
  expect(approvalURL([{rel:'approve',href:'https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=test'}],'sandbox')).toContain('sandbox.paypal.com');expect(()=>approvalURL([{rel:'approve',href:'https://paypal.com.evil.invalid/'}],'live')).toThrow();expect(paidMonthEnd('2024-01-31T10:00:00Z')).toBe('2024-02-29T10:00:00.000Z');
@@ -19,7 +19,14 @@ it('uses durable request IDs and server-fixed price and owner association for ch
  const out=await new PayPalService(c,send).start('author');expect(out.approvalUrl).toBe('https://www.sandbox.paypal.com/approve');const create=send.mock.calls[3];const b=JSON.parse(create[1].body);expect(b.plan_id).toBe('P-TEST');expect(b.custom_id).toBe('attempt-1');expect(b.application_context.return_url).toBe(`${c.origin}/billing?paypal=returned`);expect(create[1].headers['PayPal-Request-Id']).toBe('attempt-1');expect(send.mock.calls[2][1].headers.apikey).toBe(c.adminKey);expect(send.mock.calls[2][1].headers.Authorization).toBeUndefined();
 });
 it('does not write any billing data for an invalid webhook signature',async()=>{
- const send=vi.fn().mockResolvedValueOnce(json({access_token:'access'})).mockResolvedValueOnce(json({verification_status:'FAILURE'}));const h=Object.fromEntries(['auth-algo','cert-url','transmission-id','transmission-sig','transmission-time'].map(k=>[`paypal-${k}`,'test']));await expect(new PayPalService(c,send).webhook({id:'spoofed'},h)).rejects.toThrow('signature');expect(send.mock.calls.every(call=>!String(call[0]).includes('supabase'))).toBe(true);
+ const send=vi.fn().mockResolvedValueOnce(json({access_token:'access'})).mockResolvedValueOnce(json({verification_status:'FAILURE'}));const h={'paypal-auth-algo':'SHA256withRSA','paypal-cert-url':'https://api.sandbox.paypal.com/v1/notifications/certs/CERT-test','paypal-transmission-id':'tx-1','paypal-transmission-sig':'sig','paypal-transmission-time':new Date().toISOString()};await expect(new PayPalService(c,send).webhook({id:'spoofed'},h)).rejects.toThrow('signature');expect(send.mock.calls.every(call=>!String(call[0]).includes('supabase'))).toBe(true);
+});
+it('rejects webhook certificates and stale transmissions before contacting PayPal verification',async()=>{
+ expect(()=>assertPayPalCertUrl('https://evil.invalid/v1/notifications/certs/CERT-test','sandbox')).toThrow('certificate');
+ expect(()=>assertPayPalCertUrl('https://api.sandbox.paypal.com/v1/notifications/certs/CERT-test','sandbox')).not.toThrow();
+ expect(()=>assertFreshTransmission(new Date(Date.now()-10*60_000).toISOString())).toThrow('Stale');
+ const send=vi.fn();await expect(new PayPalService(c,send).webhook({id:'spoofed'},{'paypal-auth-algo':'SHA256withRSA','paypal-cert-url':'https://evil.invalid/cert','paypal-transmission-id':'tx-1','paypal-transmission-sig':'sig','paypal-transmission-time':new Date().toISOString()})).rejects.toThrow();
+ expect(send).not.toHaveBeenCalled();
 });
 it('checks subscription ownership and plan before updating a snapshot',async()=>{
  const send=vi.fn().mockResolvedValueOnce(json({plan_id:c.planId,custom_id:'another-attempt',status:'ACTIVE'}));await expect(new PayPalService(c,send).sync({id:'attempt-1',paypal_id:'I-TEST',plan_id:c.planId},'token')).rejects.toThrow('verification');expect(send).toHaveBeenCalledTimes(1);
