@@ -3,6 +3,7 @@ import {
   OPEN_LIBRARY_FIELDS,
   OPEN_LIBRARY_SEARCH_URL,
   buildOpenLibrarySearchUrl,
+  isOpenLibraryUrl,
   lookupOpenLibraryComp,
   normalizeCatalogText,
   pickBestOpenLibraryMatch,
@@ -45,7 +46,7 @@ it('builds a zero-key search URL with only title, author and the requested field
 it('marks a missing catalogue match as unconfirmed instead of dropping the suggestion', async () => {
   const fetchImpl = vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ docs: [{ key: '/works/OL1W', title: 'A Different Book', author_name: ['Someone Else'] }] }),
+    text: async () => JSON.stringify({ docs: [{ key: '/works/OL1W', title: 'A Different Book', author_name: ['Someone Else'] }] }),
   });
   const result = await lookupOpenLibraryComp({ title: 'An Invented Comp', author: 'Nobody' }, { fetchImpl: fetchImpl as unknown as typeof fetch });
   expect(result).toMatchObject({ suggestedTitle: 'An Invented Comp', status: 'unconfirmed' });
@@ -55,7 +56,7 @@ it('marks a missing catalogue match as unconfirmed instead of dropping the sugge
 it('attaches verified metadata from a matching Open Library work', async () => {
   const fetchImpl = vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({
+    text: async () => JSON.stringify({
       docs: [{ key: '/works/OL20893680W', title: 'Piranesi', author_name: ['Susanna Clarke'], first_publish_year: 2020, cover_i: 10226290, edition_count: 23 }],
     }),
   });
@@ -70,6 +71,13 @@ it('attaches verified metadata from a matching Open Library work', async () => {
   });
   expect(String(fetchImpl.mock.calls[0][0])).toContain('title=Piranesi');
   expect(String(fetchImpl.mock.calls[0][0])).toContain('author=Susanna+Clarke');
+  expect(fetchImpl.mock.calls[0][1]).toMatchObject({ credentials: 'omit', redirect: 'error' });
+});
+it('rejects lookalike Open Library URLs and catalogue keys that are not work or book paths', () => {
+  expect(isOpenLibraryUrl('https://openlibrary.org/works/OL20893680W')).toBe(true);
+  expect(isOpenLibraryUrl('https://openlibrary.org.evil.invalid/works/OL1W')).toBe(false);
+  expect(isOpenLibraryUrl('javascript:alert(1)')).toBe(false);
+  expect(pickBestOpenLibraryMatch([{ key: '//evil.invalid/works/OL1W', title: 'Piranesi' }], { title: 'Piranesi' })).toBeNull();
 });
 
 it('keeps suggestions visible when Open Library fails or times out', async () => {

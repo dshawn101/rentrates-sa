@@ -4,7 +4,7 @@ export interface RemoteTool { name: string; description?: string; inputSchema: R
 export function validateMCPUrl(value: string): string {
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.port && url.port !== '443') throw new Error('Use a public HTTPS MCP endpoint without credentials, query parameters or a custom port.');
-  if (url.hostname === 'localhost' || url.hostname.endsWith('.localhost') || url.hostname.endsWith('.local') || url.hostname.endsWith('.internal') || /^[\d.]+$/.test(url.hostname) || url.hostname.includes(':')) throw new Error('Use a public server hostname, not a local address.');
+  if (url.hostname === 'localhost' || url.hostname.endsWith('.localhost') || url.hostname.endsWith('.local') || url.hostname.endsWith('.internal') || /^[\d.]+$/.test(url.hostname) || url.hostname.includes(':') || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname)) throw new Error('Use a public server hostname, not a local address.');
   return url.href;
 }
 async function connect(url: string, token: string) {

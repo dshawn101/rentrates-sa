@@ -64,7 +64,7 @@ const book: Book = {
 };
 
 function jsonResponse(docs: unknown) {
-  return { ok: true, json: async () => ({ docs }) };
+  return { ok: true, text: async () => JSON.stringify({ docs }), json: async () => ({ docs }) };
 }
 
 function stubOpenLibrary(handler?: (url: string) => unknown) {

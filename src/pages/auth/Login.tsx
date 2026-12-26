@@ -54,7 +54,7 @@ export function Login() {
               <GlassInput label="Password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" required value={password} onChange={(e) => setPassword(e.target.value)} />
               <div className="signin-password-options">
                 <label><input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} /> Show password</label>
-                <Link to="/contact">Need help signing in?</Link>
+                <Link to="/auth/forgot">Forgot password?</Link>
               </div>
             </div>
             <GlassButton type="submit" className="w-full py-3 text-lg" disabled={!!supabaseConfigError} isLoading={loading || isSubmitting}>{search.get('next')==='billing'?'Sign in & continue':'Sign in'}</GlassButton>

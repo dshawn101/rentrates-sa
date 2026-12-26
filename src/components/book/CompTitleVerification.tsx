@@ -2,6 +2,7 @@ import { Badge } from '../ui/Badge';
 import { GlassButton } from '../ui/GlassButton';
 import {
   findCompVerification,
+  isOpenLibraryUrl,
   type CompVerification,
   type SuggestedCompTitle,
 } from '../../lib/open-library';
@@ -75,7 +76,7 @@ export function CompTitleList({
                   {check.firstPublishYear !== undefined && (
                     <span className="text-xs text-slate-400">{check.firstPublishYear}</span>
                   )}
-                  {check.openLibraryUrl && (
+                  {check.openLibraryUrl && isOpenLibraryUrl(check.openLibraryUrl) && (
                     <a
                       href={check.openLibraryUrl}
                       target="_blank"

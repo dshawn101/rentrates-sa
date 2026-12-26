@@ -10,8 +10,8 @@ export function validateAIRequest(input: unknown): AIRequest {
   if (!['test','pricing'].includes(r.action) && (typeof r.prompt !== 'string' || !r.prompt.trim() || r.prompt.length > 100000)) throw new Error('Enter a prompt of up to 100,000 characters.');
   if (r.action !== 'test' && (typeof r.model !== 'string' || !/^[a-zA-Z0-9_.:/-]{1,160}$/.test(r.model))) throw new Error('Enter a valid model ID.');
   if (r.action === 'image' && (r.provider !== 'openai' || !['gpt-image-1.5', 'gpt-image-1', 'gpt-image-1-mini', 'gpt-image-2'].includes(r.model!))) throw new Error('Choose a supported OpenAI image model.');
-  if (r.provider === 'other') r.baseUrl = normalizeOtherBaseUrl(r.baseUrl);
-  return r;
+  const baseUrl = r.provider === 'other' ? normalizeOtherBaseUrl(r.baseUrl) : undefined;
+  return { provider: r.provider, action: r.action, apiKey: r.apiKey, model: r.model, prompt: r.prompt, maxOutputTokens: r.maxOutputTokens, ...(baseUrl ? { baseUrl } : {}) };
 }
 interface UpstreamResponse {
   usage?: {prompt_tokens?:number;completion_tokens?:number;input_tokens?:number;output_tokens?:number;cost?:number};
@@ -23,7 +23,9 @@ interface UpstreamResponse {
   choices?: { message?: { content?: string } }[];
 }
 async function readJSON(response: Response): Promise<UpstreamResponse> {
-  const data = await response.json() as UpstreamResponse;
+  const text = await response.text();
+  if (text.length > 8_000_000) throw new Error('The provider request failed. Check model access and billing in your provider dashboard.');
+  const data = JSON.parse(text) as UpstreamResponse;
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) throw new Error('The provider rejected this key or model access. Check your key and permissions.');
     if (response.status === 429) throw new Error('Provider quota, billing limit or rate limit reached. Check your provider account.');

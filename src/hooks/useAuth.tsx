@@ -1,4 +1,4 @@
-import { signupEmailRedirect } from '../lib/auth-destination';
+import { passwordResetRedirect, signupEmailRedirect } from '../lib/auth-destination';
 import { displayName } from '../lib/author-profile';
 import { useIntegrationStore } from '../store/useIntegrationStore';
 import React, { createContext, useContext, useEffect, useState } from 'react'
@@ -18,6 +18,8 @@ interface AuthContextType {
   loading: boolean
   signIn: (e: string, p: string) => Promise<void>
   signUp: (e: string, p: string, next?: 'billing') => Promise<{requiresConfirmation: boolean}>
+  requestPasswordReset: (email: string) => Promise<void>
+  updatePassword: (password: string) => Promise<void>
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
   updateDisplayName: (name: string) => Promise<void>
@@ -123,6 +125,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return {requiresConfirmation: !data.session}
   }
 
+  const requestPasswordReset = async (email: string) => {
+    if (supabaseConfigError) throw new Error(supabaseConfigError)
+    const address = email.trim()
+    if (address.length > 254 || !/^\S+@\S+\.\S+$/.test(address)) throw new Error('Enter the email address you used to sign up.')
+    const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: passwordResetRedirect(window.location.origin) })
+    if (error) throw new Error('We could not send a reset email. Please retry shortly or contact support.')
+  }
+
+  const updatePassword = async (password: string) => {
+    if (supabaseConfigError) throw new Error(supabaseConfigError)
+    if (!user?.id) throw new Error('Open the newest password-reset email, or sign in before changing your password.')
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) throw new Error('Could not update your password. Please try again.')
+  }
+
   const updateDisplayName = async (name: string) => {
     if (!user?.id || useIntegrationStore.getState().owner !== user.id) throw new Error('Please sign in before editing your profile.');
     if (name.trim().length > 80) throw new Error('Use a display name of up to 80 characters.');
@@ -139,7 +156,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, loading, signIn, signUp, signOut, refreshProfile, updateDisplayName }}>
+    <AuthContext.Provider value={{ session, user, profile, loading, signIn, signUp, requestPasswordReset, updatePassword, signOut, refreshProfile, updateDisplayName }}>
       {loading ? <div role="status" className="min-h-screen flex items-center justify-center text-slate-200">Restoring your session…</div> : <>
         {authError && <div role="alert" className="p-4 bg-amber-950 text-amber-100">{authError}</div>}
         {profileError && <div role="alert" className="p-4 bg-amber-950 text-amber-100">{profileError} <button onClick={refreshProfile} className="underline">Retry account details</button></div>}

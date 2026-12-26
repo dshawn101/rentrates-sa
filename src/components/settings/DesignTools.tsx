@@ -10,7 +10,7 @@ export function DesignTools() {
   const [busy, setBusy] = useState(false); const [image, setImage] = useState(''); const [error, setError] = useState('');
   const generate = async () => {
     if (!paid) return; setBusy(true); setError('');
-    try { const result = await requestAI('image', 'openai', { prompt, model }); if (!result.image) throw new Error('No image returned.'); setImage(result.image); }
+    try { const result = await requestAI('image', 'openai', { prompt, model }); if (!result.image || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(result.image)) throw new Error('No image returned.'); setImage(result.image); }
     catch (e) { setError(e instanceof Error ? e.message : 'Image generation failed.'); }
     finally { setBusy(false); setPaid(false); }
   };

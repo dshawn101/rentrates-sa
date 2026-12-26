@@ -29,7 +29,7 @@ it('does not persist MCP tokens or accept local or credential-bearing MCP endpoi
   expect(readCredential('mcp:one')).toBe('oauth-token-123');
   expect(localStorage.getItem('puble:integrations:author')).not.toContain('oauth-token-123');
   expect(validateMCPUrl('https://tools.example/mcp')).toBe('https://tools.example/mcp');
-  for (const url of ['http://localhost:3000', 'https://127.0.0.1/mcp', 'https://name:secret@tools.example/mcp', 'https://tools.example/mcp?token=secret']) expect(() => validateMCPUrl(url)).toThrow();
+  for (const url of ['http://localhost:3000', 'https://127.0.0.1/mcp', 'https://name:secret@tools.example/mcp', 'https://tools.example/mcp?token=secret', 'https://intranet/mcp', 'https://router.local/mcp']) expect(() => validateMCPUrl(url)).toThrow();
 });
 it('restores Other endpoint preferences without keeping its key after sign-out',()=>{
   const store=useIntegrationStore.getState();store.configureOwner('author');

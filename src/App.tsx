@@ -22,6 +22,8 @@ import { Welcome } from './pages/Welcome';
 // Public Pages
 import { Login } from './pages/auth/Login';
 import { Signup } from './pages/auth/Signup';
+import { ForgotPassword } from './pages/auth/ForgotPassword';
+import { ResetPassword } from './pages/auth/ResetPassword';
 
 // Protected Pages
 import { Profile } from './pages/Profile';
@@ -42,6 +44,8 @@ function App() {
           <Route path="/" element={<Welcome />} />
           <Route path="/auth/login" element={<Login />} />
           <Route path="/auth/signup" element={<Signup />} />
+          <Route path="/auth/forgot" element={<ForgotPassword />} />
+          <Route path="/auth/reset" element={<ResetPassword />} />
           <Route path="/legal/:document" element={<Legal />} />
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/features" element={<Features />} />
