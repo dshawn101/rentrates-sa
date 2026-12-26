@@ -20,10 +20,12 @@ import {
   type BookProfileRecord,
   type ProfileChapter,
 } from '../../lib/book-profile';
+import { OPEN_LIBRARY_UNAVAILABLE, verifySuggestedComps } from '../../lib/open-library';
 import { PROVIDERS, readCredential, useIntegrationStore } from '../../store/useIntegrationStore';
 import { useBookStore, type Book } from '../../store/useBookStore';
 import { Badge } from '../ui/Badge';
 import { GlassButton } from '../ui/GlassButton';
+import { CompTitleList, CompVerificationToggle } from './CompTitleVerification';
 
 function ListBlock({ title, items }: { title: string; items: string[] }) {
   if (!items.length) return null;
@@ -45,6 +47,9 @@ export function BookProfileCard({ book }: { book: Book }) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [copied, setCopied] = useState(false);
+  const [verifyOptIn, setVerifyOptIn] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyNotice, setVerifyNotice] = useState('');
   const [chapters, setChapters] = useState<ProfileChapter[]>([]);
   const [chaptersReady, setChaptersReady] = useState(false);
   const [hashes, setHashes] = useState<{ chapterId: string; contentHash: string }[]>([]);
@@ -116,6 +121,26 @@ export function BookProfileCard({ book }: { book: Book }) {
     await useBookStore.getState().updateBook(book.id, {
       metadata: { ...current.metadata, bookProfile: next },
     });
+  };
+
+  const applyVerification = async (base: BookProfileRecord) => {
+    setVerifying(true);
+    setVerifyNotice('');
+    try {
+      const checked = await verifySuggestedComps(base.result.compTitleAngles);
+      const next: BookProfileRecord = { ...base, compVerifications: checked.items, compsCheckedAt: checked.checkedAt };
+      setRecord(next);
+      if (checked.degraded) setVerifyNotice(OPEN_LIBRARY_UNAVAILABLE);
+      try {
+        await persistRecord(next);
+      } catch {
+        setError('The book profile is ready, but it could not be saved to this book. Retry to save it.');
+      }
+    } catch {
+      setVerifyNotice(OPEN_LIBRARY_UNAVAILABLE);
+    } finally {
+      setVerifying(false);
+    }
   };
 
   const retrySave = async () => {
@@ -193,12 +218,14 @@ export function BookProfileCard({ book }: { book: Book }) {
       };
       setRecord(next);
       setUpdatedCount(0);
+      setVerifyNotice('');
       try {
         await persistRecord(next);
         setMessage('Book profile ready. These notes are suggestions for your own launch prep.');
       } catch {
         setError('The book profile is ready, but it could not be saved to this book. Retry to save it.');
       }
+      if (verifyOptIn) await applyVerification(next);
     } catch (caught) {
       if (control.current.mounted) setError(caught instanceof Error ? caught.message : 'The book profile could not be generated. Retry when you are ready.');
     } finally {
@@ -273,6 +300,8 @@ export function BookProfileCard({ book }: { book: Book }) {
             </p>
           )}
 
+          <CompVerificationToggle checked={verifyOptIn} disabled={busy || verifying} onChange={setVerifyOptIn} />
+
           {chaptersReady && chapters.length > 0 && hasKey && !settings.credentialsLoading && (
             <>
               <p className="text-sm">
@@ -342,18 +371,14 @@ export function BookProfileCard({ book }: { book: Book }) {
               <ListBlock title="Key tropes" items={record.result.keyTropes} />
               <ListBlock title="Content notes" items={record.result.contentNotes} />
               <ListBlock title="Who this may appeal to" items={record.result.targetReaderSegments} />
-              <div>
-                <h4 className="text-sm font-semibold text-white mb-1">Comparable titles (AI-suggested)</h4>
-                <p className="text-xs text-slate-400 mb-2">Suggested by the model. External catalogue verification is not part of this profile.</p>
-                <ul className="space-y-2 text-sm">
-                  {record.result.compTitleAngles.map((item, index) => (
-                    <li key={`${index}-${item.title}`}>
-                      <span className="text-white">{item.title}</span>
-                      <span className="text-slate-400"> — {item.whyItFits}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <CompTitleList
+                comps={record.result.compTitleAngles}
+                verifications={record.compVerifications}
+                verifying={verifying}
+                notice={verifyNotice}
+                canVerify={verifyOptIn}
+                onVerify={() => { if (!busy && !verifying && !control.current.running) void applyVerification(record); }}
+              />
               <ListBlock title="Category ideas" items={record.result.categoryAndKeywordIdeas.categories} />
               <ListBlock title="Keyword ideas" items={record.result.categoryAndKeywordIdeas.keywords} />
               <div>

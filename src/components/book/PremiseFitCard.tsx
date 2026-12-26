@@ -12,10 +12,12 @@ import {
   type PremiseFitInput,
   type PremiseFitRecord,
 } from '../../lib/premise-fit';
+import { OPEN_LIBRARY_UNAVAILABLE, verifySuggestedComps } from '../../lib/open-library';
 import { readCredential, useIntegrationStore, PROVIDERS } from '../../store/useIntegrationStore';
 import { useBookStore, type Book } from '../../store/useBookStore';
 import { Badge } from '../ui/Badge';
 import { GlassButton } from '../ui/GlassButton';
+import { CompTitleList, CompVerificationToggle } from './CompTitleVerification';
 
 interface PremiseFitCardProps {
   book: Book;
@@ -43,6 +45,9 @@ export function PremiseFitCard({ book, title, genre, synopsis }: PremiseFitCardP
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [verifyOptIn, setVerifyOptIn] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyNotice, setVerifyNotice] = useState('');
   const [record, setRecord] = useState<PremiseFitRecord | null>(() => readPremiseFitRecord(book.metadata?.premiseFit));
   const [stale, setStale] = useState(false);
   const running = useRef(false);
@@ -71,6 +76,26 @@ export function PremiseFitCard({ book, title, genre, synopsis }: PremiseFitCardP
     await useBookStore.getState().updateBook(book.id, {
       metadata: { ...current.metadata, premiseFit: next },
     });
+  };
+
+  const applyVerification = async (base: PremiseFitRecord) => {
+    setVerifying(true);
+    setVerifyNotice('');
+    try {
+      const checked = await verifySuggestedComps(base.result.compTitleAngles);
+      const next: PremiseFitRecord = { ...base, compVerifications: checked.items, compsCheckedAt: checked.checkedAt };
+      setRecord(next);
+      if (checked.degraded) setVerifyNotice(OPEN_LIBRARY_UNAVAILABLE);
+      try {
+        await persist(next);
+      } catch {
+        setError('Reader-fit notes are ready, but they could not be saved to this book. Retry to save them.');
+      }
+    } catch {
+      setVerifyNotice(OPEN_LIBRARY_UNAVAILABLE);
+    } finally {
+      setVerifying(false);
+    }
   };
 
   const retrySave = async () => {
@@ -112,11 +137,13 @@ export function PremiseFitCard({ book, title, genre, synopsis }: PremiseFitCardP
         inputHash: await premiseFitInputHash(input),
       };
       setRecord(next);
+      setVerifyNotice('');
       try {
         await persist(next);
       } catch {
         setError('Reader-fit notes are ready, but they could not be saved to this book. Retry to save them.');
       }
+      if (verifyOptIn) await applyVerification(next);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Reader-fit notes could not be generated. Retry when you are ready.');
     } finally {
@@ -184,6 +211,8 @@ export function PremiseFitCard({ book, title, genre, synopsis }: PremiseFitCardP
             </p>
           )}
 
+          <CompVerificationToggle checked={verifyOptIn} disabled={busy || verifying} onChange={setVerifyOptIn} />
+
           {premiseReady && hasKey && !settings.credentialsLoading && (
             <>
               <p className="text-sm">
@@ -245,18 +274,14 @@ export function PremiseFitCard({ book, title, genre, synopsis }: PremiseFitCardP
               <ListBlock title="Tone and pacing" items={record.result.toneAndPacingCues} />
               <ListBlock title="Reader promises" items={record.result.readerPromises} />
               <ListBlock title="Positioning hooks" items={record.result.positioningHooks} />
-              <div>
-                <h4 className="text-sm font-semibold text-white mb-1">Comparable titles (AI-suggested)</h4>
-                <p className="text-xs text-slate-400 mb-2">Suggested by the model. External catalogue verification is not part of this check.</p>
-                <ul className="space-y-2 text-sm">
-                  {record.result.compTitleAngles.map((item, index) => (
-                    <li key={`${index}-${item.title}`}>
-                      <span className="text-white">{item.title}</span>
-                      <span className="text-slate-400"> — {item.whyItFits}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <CompTitleList
+                comps={record.result.compTitleAngles}
+                verifications={record.compVerifications}
+                verifying={verifying}
+                notice={verifyNotice}
+                canVerify={verifyOptIn}
+                onVerify={() => { if (!busy && !verifying && !running.current) void applyVerification(record); }}
+              />
               <div className="flex flex-wrap gap-3">
                 <GlassButton type="button" variant="secondary" size="sm" onClick={() => void copyMarkdown()}>
                   {copied ? 'Copied' : 'Copy as Markdown'}
