@@ -131,6 +131,19 @@ it('shows loading, then a success card, and persists without Gemini fallback', a
   expect(screen.queryByText('Reader-fit notes')).toBeNull();
 });
 
+it('ignores a second click while a reader-fit request is already running', async () => {
+  let finish!: (value: { text: string; providerUsed: string; fallbackUsed: boolean }) => void;
+  mocks.ai.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  openCard();
+  fireEvent.click(screen.getByRole('button', { name: 'Premise & Reader Fit' }));
+  fireEvent.click(screen.getByLabelText(/Send the book title, genre, and premise\/synopsis/));
+  fireEvent.click(screen.getByText('Check reader fit'));
+  fireEvent.click(screen.getByText('Check reader fit'));
+  await waitFor(() => expect(mocks.ai).toHaveBeenCalledTimes(1));
+  finish({ text: JSON.stringify(result), providerUsed: 'openai', fallbackUsed: false });
+  await screen.findByText('Reader-fit notes');
+});
+
 it('shows an error with retry when generation or parsing fails', async () => {
   mocks.ai.mockRejectedValueOnce(new Error('Quota reached')).mockResolvedValueOnce({ text: 'not json', providerUsed: 'openai', fallbackUsed: false }).mockResolvedValueOnce({ text: JSON.stringify(result), providerUsed: 'openai', fallbackUsed: false });
   openCard();

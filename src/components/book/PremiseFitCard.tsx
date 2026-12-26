@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MultiProviderAI } from '../../lib/ai-provider';
 import {
@@ -45,6 +45,7 @@ export function PremiseFitCard({ book, title, genre, synopsis }: PremiseFitCardP
   const [copied, setCopied] = useState(false);
   const [record, setRecord] = useState<PremiseFitRecord | null>(() => readPremiseFitRecord(book.metadata?.premiseFit));
   const [stale, setStale] = useState(false);
+  const running = useRef(false);
   const input = useMemo<PremiseFitInput>(() => ({ title, genre, synopsis }), [title, genre, synopsis]);
   const prompt = useMemo(() => buildPremiseFitPrompt(input), [input]);
   const tokens = estimatePremiseFitInputTokens(prompt);
@@ -73,7 +74,7 @@ export function PremiseFitCard({ book, title, genre, synopsis }: PremiseFitCardP
   };
 
   const retrySave = async () => {
-    if (!record || busy) return;
+    if (!record || busy || running.current) return;
     setBusy(true);
     try {
       await persist(record);
@@ -86,7 +87,8 @@ export function PremiseFitCard({ book, title, genre, synopsis }: PremiseFitCardP
   };
 
   const run = async () => {
-    if (busy || !consent || !premiseReady || !hasKey) return;
+    if (running.current || busy || !consent || !premiseReady || !hasKey) return;
+    running.current = true;
     const owner = settings.owner;
     setBusy(true);
     setError('');
@@ -118,6 +120,7 @@ export function PremiseFitCard({ book, title, genre, synopsis }: PremiseFitCardP
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Reader-fit notes could not be generated. Retry when you are ready.');
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
