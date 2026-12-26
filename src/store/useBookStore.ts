@@ -128,6 +128,7 @@ export const useBookStore = create<BookStore>((set, get) => ({
 
         const metadata = { ...bookToDuplicate.metadata };
         delete metadata.coverPath; delete metadata.coverWidth; delete metadata.coverHeight; delete metadata.coverUrl;
+        delete metadata.premiseFit; delete metadata.bookProfile;
         await get().createBook(`${bookToDuplicate.title} (Copy)`, metadata);
      } catch (error: any) {
          useToastStore.getState().addToast(error.message || 'Failed to duplicate book', 'error');
