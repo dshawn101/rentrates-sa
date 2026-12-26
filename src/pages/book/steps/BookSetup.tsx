@@ -8,6 +8,7 @@ import { GlassTextArea } from '../../../components/ui/GlassTextArea';
 import { useBookStore } from '../../../store/useBookStore';
 import { useToastStore } from '../../../store/useToastStore';
 import type { Book } from '../../../store/useBookStore';
+import { PremiseFitCard } from '../../../components/book/PremiseFitCard';
 import { Save, ArrowRight } from 'lucide-react';
 
 interface BookSetupProps {
@@ -69,15 +70,16 @@ export function BookSetup({ book, onNext }: BookSetupProps) {
 
       const targetWordCount = Number(formData.targetWordCount);
       if (!Number.isFinite(targetWordCount) || targetWordCount < 1000 || targetWordCount > 200000) throw new Error('Target word count must be between 1,000 and 200,000.');
+      const latest = useBookStore.getState().books.find(item => item.id === book.id) || book;
       await useBookStore.getState().updateBook(book.id, {
           title: formData.title.trim(),
           metadata: {
-            ...book.metadata,
+            ...latest.metadata,
             subtitle: formData.subtitle,
             author: formData.author,
             genre: formData.genre,
             targetWordCount: targetWordCount,
-            ...(book.metadata?.writingGoal?.enabled?{writingGoal:{...book.metadata.writingGoal,targetWords:targetWordCount}}:{}),
+            ...(latest.metadata?.writingGoal?.enabled?{writingGoal:{...latest.metadata.writingGoal,targetWords:targetWordCount}}:{}),
             tone: formData.tone,
             synopsis: formData.synopsis,
             bookNotes: formData.bookNotes,
@@ -87,8 +89,8 @@ export function BookSetup({ book, onNext }: BookSetupProps) {
 
       addToast('Book details saved', 'success');
       if (proceed) await onNext();
-    } catch (error: any) {
-      addToast(error.message || 'Failed to save book details', 'error');
+    } catch (error: unknown) {
+      addToast(error instanceof Error ? error.message : 'Failed to save book details', 'error');
     } finally {
       setIsSaving(false);
     }
@@ -172,6 +174,12 @@ export function BookSetup({ book, onNext }: BookSetupProps) {
               onChange={handleChange}
               placeholder="Briefly describe what this book is about. The AI will use this as context for outlining and writing."
               rows={4}
+            />
+            <PremiseFitCard
+              book={book}
+              title={formData.title}
+              genre={formData.genre}
+              synopsis={formData.synopsis}
             />
           </div>
 
