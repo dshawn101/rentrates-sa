@@ -6,8 +6,8 @@ import {HelpCenter} from '../src/pages/HelpCenter';
 import {FeedbackButton} from '../src/components/help/FeedbackButton';
 import {Sidebar} from '../src/components/layout/Sidebar';
 import {Settings} from '../src/pages/Settings';
-const m=vi.hoisted(()=>({user:null as any,insert:vi.fn()}));
-vi.mock('../src/hooks/useAuth',()=>({useAuth:()=>({user:m.user,profile:{tier:'free'},signOut:vi.fn()})}));
+const m=vi.hoisted(()=>({user:null as null|{id:string;email:string;user_metadata:{display_name:string}},insert:vi.fn()}));
+vi.mock('../src/hooks/useAuth',()=>({useAuth:()=>({user:m.user,profile:{tier:'free'},signOut:vi.fn(),updatePassword:vi.fn()})}));
 vi.mock('../src/lib/supabase',()=>({supabase:{from:()=>({insert:m.insert})}}));
 beforeEach(()=>{vi.clearAllMocks();Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:vi.fn().mockResolvedValue(undefined)}});m.user=null;m.insert.mockResolvedValue({error:null});HTMLDialogElement.prototype.showModal=vi.fn(function(this:HTMLDialogElement){this.setAttribute('open','');});HTMLDialogElement.prototype.close=vi.fn(function(this:HTMLDialogElement){this.removeAttribute('open');});});afterEach(cleanup);
 it('searches across help categories and offers recovery when no article matches',()=>{

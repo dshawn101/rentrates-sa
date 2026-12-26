@@ -12,6 +12,7 @@ it('ships browser security headers for the authenticated app without weakening t
   expect(app.headers['Content-Security-Policy']).toContain("frame-ancestors 'none'");
   expect(app.headers['Content-Security-Policy']).toContain('https://www.youtube.com');
   expect(app.headers['Content-Security-Policy']).toContain('https://openlibrary.org');
+  expect(app.headers['Content-Security-Policy']).toContain('https://api.pwnedpasswords.com');
   expect(app.headers['X-Frame-Options']).toBe('DENY');
   expect(app.headers['X-Content-Type-Options']).toBe('nosniff');
   expect(app.headers['Referrer-Policy']).toBe('strict-origin-when-cross-origin');

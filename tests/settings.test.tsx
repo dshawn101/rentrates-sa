@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { Settings } from '../src/pages/Settings';
 import {AIProviders} from '../src/pages/AIProviders';
 import { useIntegrationStore, waitForCredentials } from '../src/store/useIntegrationStore';
-vi.mock('../src/hooks/useAuth',()=>({useAuth:()=>({user:{email:'author@example.test'},profile:{tier:'free'},signOut:vi.fn()})}));
+vi.mock('../src/hooks/useAuth',()=>({useAuth:()=>({user:{email:'author@example.test'},profile:{tier:'free'},signOut:vi.fn(),updatePassword:vi.fn()})}));
 beforeEach(async()=>{vi.stubGlobal('indexedDB',new IDBFactory());vi.stubGlobal('IDBKeyRange',IDBKeyRange);vi.stubGlobal('crypto',webcrypto);localStorage.clear();useIntegrationStore.getState().configureOwner(null);useIntegrationStore.getState().configureOwner('author');await waitForCredentials();});
 afterEach(cleanup);
 it('keeps Author Guide between writing defaults and design tools',()=>{

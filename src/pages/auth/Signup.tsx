@@ -3,6 +3,7 @@ import {authDestination,authPagePath} from '../../lib/auth-destination';
 import { Brand } from '../../components/ui/Brand';
 import { supabaseConfigError } from '../../lib/supabase';
 import { getAuthErrorMessage } from '../../lib/supabase-config';
+import { rejectBreachedPassword } from '../../lib/pwned-password';
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { GlassCard } from '../../components/ui/GlassCard';
@@ -16,6 +17,7 @@ export function Signup() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [formError, setFormError] = useState('');
   const { signUp, loading, user } = useAuth();
   const navigate = useNavigate();
   const [search] = useSearchParams();
@@ -31,7 +33,9 @@ export function Signup() {
     }
 
     setIsSubmitting(true);
+    setFormError('');
     try {
+      await rejectBreachedPassword(password);
       const result = await signUp(email, password, billing ? 'billing' : undefined);
       if (result.requiresConfirmation) {
         setPassword('');setConfirmPassword('');
@@ -40,7 +44,9 @@ export function Signup() {
         navigate(authDestination(search.get('next')), {replace:true});
       }
     } catch (error: unknown) {
-      addToast(getAuthErrorMessage(error), 'error');
+      const message = getAuthErrorMessage(error);
+      setFormError(message);
+      addToast(message, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -64,6 +70,7 @@ export function Signup() {
         <GlassCard className="p-8">
           {supabaseConfigError && <p role="alert" className="mb-6 text-amber-200">{supabaseConfigError}</p>}
           <div hidden={checkEmail}><form onSubmit={handleSubmit} className="space-y-6">
+            {formError && <p role="alert" className="text-sm text-red-200">{formError}</p>}
             <GlassInput
               label="Email"
               type="email"
