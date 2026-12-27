@@ -27,7 +27,7 @@ it('uses a historical lastmod snapshot only while the content fingerprint still 
 });
 it('keeps every sitemap page crawlable and canonical and every private route noindexed on Vercel',()=>{
  for(const page of config.pages){const routes=vercel.routes.filter((r:any)=>r.src&&matches(r.src,page.path));expect(routes.some((r:any)=>r.headers?.Link===`<${config.origin}${page.path}>; rel="canonical"`)).toBe(true);expect(routes.some((r:any)=>r.headers?.['X-Robots-Tag']?.includes('noindex'))).toBe(false);}
- for(const path of ['/auth/login','/auth/signup','/workspace','/dashboard','/books','/book/uuid','/author-guide','/writing-goals','/ai-providers','/profile','/billing','/settings','/api/ai','/api/paypal','/legal/unknown'])expect(vercel.routes.some((r:any)=>r.src&&matches(r.src,path)&&r.headers?.['X-Robots-Tag']==='noindex, follow')).toBe(true);
+ for(const path of ['/auth/login','/auth/signup','/login','/signup','/workspace','/dashboard','/books','/book/uuid','/author-guide','/writing-goals','/ai-providers','/profile','/billing','/settings','/api/ai','/api/paypal','/legal/unknown'])expect(vercel.routes.some((r:any)=>r.src&&matches(r.src,path)&&r.headers?.['X-Robots-Tag']==='noindex, follow')).toBe(true);
  const fs=vercel.routes.findIndex((r:any)=>r.handle==='filesystem');expect(fs).toBeGreaterThan(vercel.routes.findIndex((r:any)=>r.src==='/sitemap\\.xml'));
  expect(renderRobots(config.origin)).toContain('Allow: /');expect(renderRobots(config.origin)).not.toMatch(/^Disallow:/m);expect(renderRobots(config.origin)).toContain('Sitemap: https://www.publestudio.com/sitemap.xml');
 });
